@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Idle</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c10;
+      --bg-panel: #0f1318;
+      --bg-card: #161b22;
+      --border: #21262d;
+      --text: #c9d1d9;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-yellow: #d29922;
+      --accent-red: #f85149;
+      --accent-purple: #bc8cff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #header h1 {
+      font-size: 14px;
+      font-weight: bold;
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    #header .save-info {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: auto;
+    }
+
+    #game-layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #map-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      overflow: auto;
+    }
+
+    #map-title {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    #map-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 80px);
+      grid-template-rows: repeat(5, 80px);
+      gap: 4px;
+    }
+
+    .sector-cell {
+      width: 80px;
+      height: 80px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 10px;
+      text-align: center;
+      transition: border-color 0.15s, background 0.15s;
+      padding: 4px;
+      gap: 2px;
+      user-select: none;
+    }
+
+    .sector-cell.hidden {
+      background: var(--bg);
+      cursor: default;
+      opacity: 0.3;
+    }
+
+    .sector-cell.visible {
+      background: var(--bg-card);
+      border-color: #30363d;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .sector-cell.unlocked {
+      background: var(--bg-card);
+      border-color: var(--border);
+    }
+
+    .sector-cell.unlocked:hover,
+    .sector-cell.visible:hover {
+      border-color: var(--accent);
+    }
+
+    .sector-cell.selected {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .sector-cell.type-asteroid .sector-icon { color: #8b949e; }
+    .sector-cell.type-planet .sector-icon { color: var(--accent-green); }
+    .sector-cell.type-nebula .sector-icon { color: var(--accent-purple); }
+    .sector-cell.type-anomaly .sector-icon { color: var(--accent-yellow); }
+
+    .sector-icon { font-size: 20px; line-height: 1; }
+    .sector-name { color: var(--text-muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .sector-status-label { font-size: 9px; }
+
+    #side-panel {
+      width: 280px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #resources-bar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #resources-bar h3 {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .resource-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 0;
+    }
+
+    .resource-name { color: var(--text-muted); }
+    .resource-value { color: var(--text); font-weight: bold; }
+    .resource-rate { color: var(--accent-green); font-size: 11px; }
+    .resource-rate.negative { color: var(--accent-red); }
+
+    .energy-bar-wrap {
+      margin-top: 4px;
+    }
+
+    .energy-bar-bg {
+      background: var(--bg-card);
+      border-radius: 2px;
+      height: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .energy-bar-fill {
+      background: var(--accent-yellow);
+      height: 100%;
+      transition: width 0.5s;
+    }
+
+    #panel-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px 4px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    #panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+    }
+
+    #panel-content::-webkit-scrollbar { width: 4px; }
+    #panel-content::-webkit-scrollbar-track { background: transparent; }
+    #panel-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .panel-section-title {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      margin-top: 12px;
+    }
+
+    .panel-section-title:first-child { margin-top: 0; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+    }
+
+    .card h4 {
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .card p {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .card .cost {
+      font-size: 10px;
+      color: var(--accent-yellow);
+      margin-top: 4px;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+      margin-top: 6px;
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary { border-color: var(--accent); color: var(--accent); }
+    .btn.primary:hover:not(:disabled) { background: rgba(88,166,255,0.1); }
+
+    .badge {
+      display: inline-block;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge.common { background: rgba(201,209,217,0.1); color: var(--text-muted); }
+    .badge.negative { background: rgba(248,81,73,0.15); color: var(--accent-red); }
+    .badge.rare { background: rgba(188,140,255,0.15); color: var(--accent-purple); }
+
+    /* Offline report overlay */
+    #offline-report {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,12,16,0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    #offline-report.hidden { display: none; }
+
+    .offline-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 440px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .offline-box header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .offline-box header h2 {
+      font-size: 14px;
+      color: var(--accent);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .offline-box header p {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .offline-box .offline-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .offline-box footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .offline-event-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .offline-event-item:last-child { border-bottom: none; }
+
+    .offline-event-choices {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .empty-state {
+      color: var(--text-muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 24px 0;
+    }
+
+    /* Research tree */
+    .research-node {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 4px;
+      background: var(--bg-card);
+    }
+
+    .research-node.locked { opacity: 0.4; }
+    .research-node.completed { border-color: var(--accent-green); }
+    .research-node.in-progress { border-color: var(--accent-yellow); }
+
+    .research-node-info { flex: 1; }
+    .research-node-info h4 { font-size: 11px; }
+    .research-node-info p { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    .progress-bar-bg {
+      background: var(--bg);
+      border-radius: 2px;
+      height: 3px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      background: var(--accent-yellow);
+      height: 100%;
+      transition: width 1s linear;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>⬡ Space Idle</h1>
+    <span class="save-info" id="save-info">Carregando...</span>
+  </div>
+
+  <div id="game-layout">
+    <div id="map-container">
+      <div id="map-title">Mapa da Galáxia</div>
+      <div id="map-grid"></div>
+    </div>
+
+    <div id="side-panel">
+      <div id="resources-bar">
+        <h3>Recursos</h3>
+        <div id="resources-list"></div>
+      </div>
+
+      <div id="panel-tabs">
+        <button class="tab-btn active" data-tab="production">Produção</button>
+        <button class="tab-btn" data-tab="research">Pesquisa</button>
+        <button class="tab-btn" data-tab="ships">Naves</button>
+        <button class="tab-btn" data-tab="events">Eventos</button>
+      </div>
+
+      <div id="panel-content"></div>
+    </div>
+  </div>
+
+  <div id="offline-report" class="hidden">
+    <div class="offline-box">
+      <header>
+        <h2>Bem-vindo de volta</h2>
+        <p id="offline-duration"></p>
+      </header>
+      <div class="offline-body" id="offline-body"></div>
+      <footer>
+        <button class="btn primary" id="offline-next-btn">Continuar</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
